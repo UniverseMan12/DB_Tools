@@ -1,10 +1,10 @@
 (function(root) {
   'use strict';
   const KEY = 'db-tools-preferences-v2';
-  const defaults = { theme:'system', accent:'mono', density:'comfortable', motion:true, autosave:true, launchWelcome:false, defaultRollW:122, defaultRollH:50, defaultAllowance:2, defaultFilm:'uni', defaultGap:0, defaultPrice:0, rowAllowance:3 };
+  const defaults = { theme:'system', accent:'mono', density:'comfortable', motion:true, autosave:true, launchWelcome:false, defaultRollW:122, defaultRollH:50, defaultAllowance:2, defaultFilm:'uni', defaultGap:0, defaultPrice:0, rowAllowance:3, textSize:'normal' };
   function clean(value = {}) {
     const p = { ...defaults };
-    for (const [key, options] of Object.entries({theme:['system','dark','light'],accent:['mono'],density:['comfortable','compact'],defaultFilm:['uni','structure']})) if(options.includes(value[key])) p[key]=value[key];
+    for (const [key, options] of Object.entries({theme:['system','dark','light'],accent:['mono'],density:['comfortable','compact'],defaultFilm:['uni','structure'],textSize:['normal','large','xlarge']})) if(options.includes(value[key])) p[key]=value[key];
     for(const key of ['motion','autosave','launchWelcome']) if(typeof value[key]==='boolean') p[key]=value[key];
     for(const [key,min,max] of [['defaultRollW',0.01,1000],['defaultRollH',0.01,100],['defaultAllowance',0,100],['defaultGap',0,50],['defaultPrice',0,100000],['rowAllowance',0,100]]) if(Number.isFinite(Number(value[key]))&&Number(value[key])>=min&&Number(value[key])<=max) p[key]=Math.round(Number(value[key])*100)/100;
     return p;
@@ -47,6 +47,6 @@
     const p=root.DBToolsPreferences,doc=document.documentElement;
     doc.dataset.theme=p.theme==='system'?(root.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):p.theme;
     doc.dataset.accent=p.accent;doc.dataset.density=p.density;
-    doc.dataset.motion=p.motion&&!root.matchMedia('(prefers-reduced-motion: reduce)').matches?'full':'reduced';
+    doc.dataset.textSize=p.textSize;doc.dataset.motion=p.motion&&!root.matchMedia('(prefers-reduced-motion: reduce)').matches?'full':'reduced';
   }
 })(typeof globalThis!=='undefined'?globalThis:this);

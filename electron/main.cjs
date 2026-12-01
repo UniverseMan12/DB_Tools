@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
 const { createUpdates } = require('./updates.cjs');
 const { createFallbackUpdater } = require('./fallback-updater.cjs');
-// electron-sparkle's Swift addon needs macOS 14 (Darwin 23). macOS 12 and 13
+// electron-sparkle's Swift addon needs macOS 14 (Darwin 23). macOS 13
 // use the built-in updater with the same signed GitHub feed.
 const darwinMajor = Number(require('node:os').release().split('.')[0]);
 const useFallbackUpdater = process.env.DB_TOOLS_FALLBACK_UPDATER === '1' || darwinMajor < 23;
@@ -89,7 +89,7 @@ app.whenReady().then(async () => {
       { label: 'Plan als PDF sichern …', accelerator: 'CmdOrCtrl+Shift+P', click: () => menuAction('pdf') },
       { label: 'Plan drucken …', accelerator: 'CmdOrCtrl+P', click: () => menuAction('print') }
     ] },
-    { label: 'Bearbeiten', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
+    { label: 'Bearbeiten', submenu: [{ label: 'Schnelleingabe …', accelerator: 'CmdOrCtrl+L', click: () => menuAction('quick') }, { type: 'separator' }, { role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
     { label: 'Darstellung', submenu: [{ role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
     { label: 'Fenster', submenu: [{ role: 'minimize' }, { role: 'zoom' }, { role: 'front' }] },
     { label: 'Hilfe', submenu: [{ label: 'Willkommen bei DB Tools', click: () => menuAction('welcome') }, { label: 'Updates', click: () => menuAction('updates') }] }

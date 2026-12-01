@@ -1,4 +1,14 @@
-# DB Tools · 1.3.1
+# DB Tools · 1.4.0
+
+**Neu in 1.4.0 – schneller erfassen, einfacher schneiden**
+
+- **Schnelleingabe (⌘L):** Ganze Teilelisten so tippen oder einfügen, wie man sie aufschreibt („Küchenfront 60 x 72 4 Stk“, „2x Seitenwand 58/210“, „900 × 180 mm à 3“, „Zugabe 2“). Live-Vorschau mit Hinweis auf nicht erkannte Zeilen. Funktioniert auch mit Text aus Excel, Numbers, Notizen oder Fotos (Live Text).
+- **Rechnen in Feldern:** „72-0,5“, „2*36“, „720 mm“ werden beim Verlassen des Feldes in cm umgerechnet.
+- **Teile-Gedächtnis:** Bekannte Bezeichnungen werden vorgeschlagen; Masse und Zugabe werden automatisch eingesetzt.
+- **Zwei Pläne zur Wahl:** „Material sparen“ (kürzeste Länge) oder „Einfach schneiden“ (3-stufiger Guillotine-Plan: erst gerade Querschnitte über die ganze Rolle, Streifen-Nummern in der Schnittliste).
+- **Besserer Algorithmus:** Zusätzliche Hill-Climbing-Phase nach der bisherigen Suche – nie schlechter als 1.3, im Test im Schnitt 0,55 % kürzer. „Weiter optimieren“ sucht bei Bedarf länger.
+- **Lesbarkeit:** Schriftgrösse Normal / Gross / Sehr gross (Aa oben rechts), grössere Mindestschrift, Berechnen-Knopf bleibt sichtbar.
+- **System:** Electron 45, mindestens macOS 13 (Sequoia unterstützt). Auf macOS 13 übernimmt der integrierte Updater, ab macOS 14 Sparkle. Der Appcast meldet das Mindestsystem, ältere Macs erhalten das Update nicht angeboten.
 
 **Neu in 1.3.1: macOS 12 Monterey wird wieder unterstützt.**
 

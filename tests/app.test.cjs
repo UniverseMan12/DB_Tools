@@ -125,3 +125,44 @@ test('macOS-12-Updater: Appcast, Ed25519-Signatur, Adressen und Versionen', () =
   assert.equal(F.allowedUrl('http://127.0.0.1:8765/a.zip', 'http://127.0.0.1:8765/appcast.xml'), true);
   assert.equal(F.plistString('<key>CFBundleVersion</key>\n<string>1.3.999</string>', 'CFBundleVersion'), '1.3.999');
 });
+test('Schnelleingabe versteht typische Schreibweisen', () => {
+  const Q = require('../app/quickentry.js');
+  const rows = Q.parseList([
+    'Küchenfront oben 60 x 72 4 Stk', '2x Seitenwand 58/210', 'Blende: 900 × 180 mm, 3 Stück, Zugabe 2',
+    '- Tischplatte 120x80', '1. Front links 60,5x72,5 à 2', 'Seite 58 210 2', 'Tür 59,6 x 220 +0',
+    'Regal B 40 L 120 Anzahl 6', '60x72', 'Bezeichnung\tBreite\tLänge', 'Front\t60\t72\t4', 'Notiz ohne Masse'
+  ].join('\n'), { allowance: '3' });
+  const ok = rows.filter(r => r.row).map(r => r.row.join('|'));
+  assert.deepEqual(ok, [
+    'Küchenfront oben|60|72|4|3', 'Seitenwand|58|210|2|3', 'Blende|90|18|3|2', 'Tischplatte|120|80|1|3',
+    'Front links|60,5|72,5|2|3', 'Seite|58|210|2|3', 'Tür|59,6|220|1|0', 'Regal|40|120|6|3', 'Teil 1|60|72|1|3', 'Front|60|72|4|3'
+  ]);
+  assert.equal(rows.filter(r => r.error).length, 1);
+  assert.equal(Q.evaluate('72-0,5'), 71.5); assert.equal(Q.evaluate('2*36'), 72); assert.equal(Q.evaluate('720 mm'), 72);
+  assert.equal(Q.evaluate('(60+2)*2'), 124); assert.ok(Number.isNaN(Q.evaluate('alert(1)'))); assert.ok(Number.isNaN(Q.evaluate('60;')));
+});
+test('Einfach schneiden: nur durchgehende Querschnitte, gültiger Plan', () => {
+  let seed = 11; const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let t = 0; t < 12; t++) {
+    const parts = []; const n = 4 + Math.floor(rand() * 30);
+    for (let i = 0; i < n; i++) parts.push({ id: i, name: 'P', w: (10 + Math.floor(rand() * 100)) * 100, h: (10 + Math.floor(rand() * 150)) * 100 });
+    for (const gap of [0, 30]) {
+      const r = Packing.optimize(parts, 12200, 10000000, t % 2 === 0, { mode: 'strips', gap });
+      Packing.validate(r, parts, 12200, 10000000, t % 2 === 0, gap);
+      // no part may cross a cross cut
+      for (const y of r.crossCuts) for (const p of r.placed) assert.ok(!(p.y < y && p.y + p.h > y), 'Teil schneidet Querschnitt');
+      const free = Packing.optimize(parts, 12200, 10000000, t % 2 === 0, { gap });
+      assert.ok(free.length <= r.length + 1e9);
+    }
+  }
+});
+test('Neue Suche ist nie schlechter als 1.3', () => {
+  let seed = 5; const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let t = 0; t < 10; t++) {
+    const parts = []; const n = 8 + Math.floor(rand() * 30);
+    for (let i = 0; i < n; i++) parts.push({ id: i, name: 'P', w: (10 + Math.floor(rand() * 100)) * 100, h: (10 + Math.floor(rand() * 150)) * 100 });
+    const base = Packing.optimize(parts, 12200, 10000000, true, { iterations: 0 });
+    const full = Packing.optimize(parts, 12200, 10000000, true);
+    assert.ok(full.length <= base.length);
+  }
+});

@@ -6,6 +6,8 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const MAX_PARTS = 500;
 let current = null;
 let cutDone = new Set();
+let layouts = null;
+let cutMode = (() => { try { return localStorage.getItem('db-tools-cut-mode') === 'strips' ? 'strips' : 'free'; } catch { return 'free'; } })();
 
 /* ---------- Toast with optional action (e.g. "Rückgängig") ---------- */
 let toastTimer;
@@ -90,6 +92,11 @@ function addRow(v = [], before = null, quiet = false) {
     } else if (order[k + 1]) { order[k + 1].focus(); order[k + 1].select?.(); }
   });
   tr.addEventListener('paste', e => pasteRows(e, tr));
+  [f[1], f[2], f[4]].forEach(input => input.addEventListener('change', () => calcField(input)));
+  f[0].setAttribute('list', 'part-names');
+  f[0].addEventListener('change', () => recallPart(tr));
+  const syncTitle = () => { f[0].title = f[0].value; };
+  f[0].addEventListener('input', syncTitle); syncTitle();
   $('rows').insertBefore(tr, before);
   if (!quiet) { stale(); save(); }
   return tr;
@@ -107,29 +114,25 @@ function removeRow(tr) {
 }
 
 // Paste rows straight from Excel, Numbers or a text list.
+function insertRows(rows, tr) {
+  const empty = tr && rowInputs(tr).slice(0, 3).every(i => !i.value.trim());
+  const anchor = tr ? tr.nextSibling : null;
+  if (empty) tr.remove();
+  const added = rows.map(r => addRow(r, anchor, true));
+  stale(); save();
+  return added;
+}
+window.insertRows = insertRows;
 function pasteRows(event, tr) {
   const text = event.clipboardData?.getData('text/plain') || '';
   if (!/[\t\n]/.test(text.trim())) return;
-  const lines = text.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean)
-    .map(l => l.split(/\t|;/).map(c => c.trim()));
-  const rows = [];
-  for (const cells of lines) {
-    const nums = cells.map(parseNumber);
-    let row;
-    if (cells.length >= 3 && !Number.isFinite(nums[0]) && Number.isFinite(nums[1]) && Number.isFinite(nums[2]))
-      row = [cells[0], cells[1], cells[2], Number.isInteger(nums[3]) && nums[3] > 0 ? cells[3] : '1', nums[4] >= 0 ? cells[4] : defaultRowAllowance()];
-    else if (cells.length >= 2 && Number.isFinite(nums[0]) && Number.isFinite(nums[1]))
-      row = ['Teil ' + (rows.length + 1), cells[0], cells[1], Number.isInteger(nums[2]) && nums[2] > 0 ? cells[2] : '1', nums[3] >= 0 ? cells[3] : defaultRowAllowance()];
-    if (row) rows.push(row.map(String));
-  }
+  const parsed = QuickEntry.parseList(text, { allowance: defaultRowAllowance() });
+  const rows = parsed.filter(r => r.row).map(r => r.row);
   if (!rows.length) return;
   event.preventDefault();
-  const empty = [...rowInputs(tr)].slice(0, 3).every(i => !i.value.trim());
-  let anchor = tr.nextSibling;
-  if (empty) tr.remove();
-  rows.forEach(r => addRow(r, anchor, true));
-  stale(); save();
-  showToast(rows.length + (rows.length === 1 ? ' Position' : ' Positionen') + ' eingefügt.');
+  insertRows(rows, tr);
+  const failed = parsed.length - rows.length;
+  showToast(rows.length + (rows.length === 1 ? ' Position' : ' Positionen') + ' eingefügt.' + (failed ? ' ' + failed + ' Zeile(n) nicht erkannt.' : ''));
 }
 
 function rowsData() { return [...$('rows').children].map(tr => rowInputs(tr).map(i => i.value)); }
@@ -147,6 +150,52 @@ function updateSummary() {
     : 'Noch keine Teile erfasst.';
   $('rows-summary').classList.toggle('over', count > MAX_PARTS);
 }
+
+/* ---------- Rechnen in Feldern: "72-0,5", "2*36", "720 mm" ---------- */
+function calcField(input) {
+  const raw = input.value.trim();
+  if (!raw || /^\d+(?:[.,]\d+)?$/.test(raw)) return;
+  const v = QuickEntry.evaluate(raw);
+  if (!Number.isFinite(v) || v < 0) return;
+  input.value = QuickEntry.format(v);
+  input.title = raw + ' = ' + input.value;
+  input.classList.add('computed');
+  setTimeout(() => input.classList.remove('computed'), 1400);
+  stale(); save();
+}
+window.calcField = calcField;
+
+/* ---------- Teile-Gedächtnis: bekannte Bezeichnungen mit letzten Massen ---------- */
+const MEMORY_KEY = 'db-tools-parts-memory-v1';
+function readMemory() { try { return JSON.parse(localStorage.getItem(MEMORY_KEY)) || {}; } catch { return {}; } }
+function rememberParts() {
+  const memory = readMemory();
+  for (const [name, w, h, , a] of rowsData()) {
+    const key = name.trim().toLowerCase();
+    if (!key || /^(teil|position) \d+$/.test(key) || !(parseNumber(w) > 0 && parseNumber(h) > 0)) continue;
+    memory[key] = { name: name.trim(), w, h, a, at: Date.now() };
+  }
+  const keys = Object.keys(memory).sort((x, y) => memory[y].at - memory[x].at);
+  keys.slice(300).forEach(k => delete memory[k]);
+  try { localStorage.setItem(MEMORY_KEY, JSON.stringify(memory)); } catch {}
+  fillNameList();
+}
+function fillNameList() {
+  const memory = readMemory();
+  $('part-names').innerHTML = Object.values(memory).sort((a, b) => b.at - a.at).slice(0, 150)
+    .map(m => '<option value="' + esc(m.name) + '">' + esc(m.w + ' × ' + m.h + ' cm') + '</option>').join('');
+}
+function recallPart(tr) {
+  const f = rowInputs(tr), known = readMemory()[f[0].value.trim().toLowerCase()];
+  if (!known || f[1].value.trim() || f[2].value.trim()) return;
+  f[1].value = known.w; f[2].value = known.h;
+  if (known.a !== undefined && known.a !== '') f[4].value = known.a;
+  [f[1], f[2]].forEach(i => { i.classList.add('computed'); setTimeout(() => i.classList.remove('computed'), 1400); });
+  stale(); save();
+  showToast('Masse von „' + known.name + '“ übernommen: ' + known.w + ' × ' + known.h + ' cm.');
+  f[3].focus(); f[3].select();
+}
+window.recallPart = recallPart;
 
 /* ---------- Calculation ---------- */
 function calculate() {
@@ -177,9 +226,16 @@ function calculate() {
       });
       if (!parts.length) throw Error('Bitte mindestens eine vollständige Position erfassen.');
       const rotate = $('film').value === 'uni';
-      current = { ...Packing.optimize(parts, W, H, rotate, { gap: Math.round(gapMm * 10) }), W, H, rotate, price };
       const byId = new Map(parts.map(p => [p.id, p]));
-      current.placed.forEach(p => { const o = byId.get(p.id); p.fw = o.fw; p.fh = o.fh; p.allowance = o.allowance; });
+      const make = mode => {
+        const r = { ...Packing.optimize(parts, W, H, rotate, { gap: Math.round(gapMm * 10), mode }), W, H, rotate, price };
+        r.placed.forEach(p => { const o = byId.get(p.id); p.fw = o.fw; p.fh = o.fh; p.allowance = o.allowance; });
+        return r;
+      };
+      layouts = { free: make('free'), strips: null, parts, W, H, rotate, gapMm };
+      try { layouts.strips = make('strips'); } catch { layouts.strips = null; }
+      current = layouts[cutMode] || layouts.free;
+      rememberParts();
       loadCutState();
       $('empty').hidden = true;
       $('results').hidden = false;
@@ -250,6 +306,7 @@ function render(keepScroll = false) {
   $('stats').innerHTML = stats.slice(0, 3).map(([a, b]) => '<div class="stat"><small>' + a + '</small><strong>' + b + '</strong></div>').join('');
   $('stats-more').innerHTML = stats.slice(3).map(([a, b]) => '<span><small>' + a + '</small><b>' + b + '</b></span>').join('');
 
+  renderChoice();
   const colors = nameColors(r);
   const counts = new Map();
   r.placed.forEach(p => counts.set(p.name, (counts.get(p.name) || 0) + 1));
@@ -261,7 +318,9 @@ function render(keepScroll = false) {
 
   const order = cutOrder(r);
   $('partRows').innerHTML = order.map((p, i) =>
-    '<tr data-part="' + p.id + '" class="' + (cutDone.has(p.id) ? 'done' : '') + '"><td><label class="cut-check"><input type="checkbox" data-cut="' + p.id + '"' + (cutDone.has(p.id) ? ' checked' : '') + ' aria-label="T' + (p.id + 1) + ' geschnitten"></label></td><td>' + (i + 1) + '</td><td><i class="swatch" style="background:' + colors.get(p.name) + '"></i>T' + (p.id + 1) + '</td><td>' + esc(p.name) + '</td><td><b>' + cm(p.w) + ' × ' + cm(p.h) + '</b></td><td>' + cm(p.fw) + ' × ' + cm(p.fh) + (p.allowance ? ' <span class="muted">+ ' + cm(p.allowance) + '</span>' : '') + '</td><td>' + cm(p.x) + ' / ' + cm(p.y) + '</td><td>' + (p.rotated ? '↻ 90°' : '–') + '</td></tr>').join('');
+    '<tr data-part="' + p.id + '" class="' + (cutDone.has(p.id) ? 'done' : '') + '"><td><label class="cut-check"><input type="checkbox" data-cut="' + p.id + '"' + (cutDone.has(p.id) ? ' checked' : '') + ' aria-label="T' + (p.id + 1) + ' geschnitten"></label></td><td>' + (i + 1) + (r.crossCuts ? '<span class="strip-tag">S' + (1 + r.crossCuts.filter(y => y <= p.y).length) + '</span>' : '') + '</td><td><i class="swatch" style="background:' + colors.get(p.name) + '"></i>T' + (p.id + 1) + '</td><td>' + esc(p.name) + '</td><td><b>' + cm(p.w) + ' × ' + cm(p.h) + '</b></td><td>' + cm(p.fw) + ' × ' + cm(p.fh) + (p.allowance ? ' <span class="muted">+ ' + cm(p.allowance) + '</span>' : '') + '</td><td>' + cm(p.x) + ' / ' + cm(p.y) + '</td><td>' + (p.rotated ? '↻ 90°' : '–') + '</td></tr>').join('');
+  $('cross-cuts').hidden = !(r.crossCuts && r.crossCuts.length);
+  if (r.crossCuts && r.crossCuts.length) $('cross-cuts').innerHTML = '<b>✂ Zuerst quer über die ganze Rolle schneiden bei:</b> ' + r.crossCuts.map((y, i) => '<span>' + (i + 1) + '. ' + cm(y) + ' cm</span>').join('') + '<small>gemessen ab Rollenanfang' + (r.gap ? '; die Schnittfuge liegt jeweils danach' : '') + '</small>';
   const done = cutDone.size;
   $('cut-progress').textContent = done ? done + ' von ' + r.placed.length + ' geschnitten' : 'Klicken Sie ein Teil im Plan an, um es als geschnitten abzuhaken.';
   $('cut-bar').style.width = (done / r.placed.length * 100) + '%';
@@ -298,6 +357,10 @@ function draw() {
   r.scrap.forEach(p => { body += '<rect x="' + (left + p.x * s) + '" y="' + (top + p.y * s) + '" width="' + p.w * s + '" height="' + p.h * s + '" fill="#d9d9d9"/>'; });
   r.rest.forEach((p, i) => rect(p, 'R' + (i + 1), cm(p.w) + ' × ' + cm(p.h) + ' cm', '#f6dfe2', true));
   r.placed.forEach(p => rect(p, 'T' + (p.id + 1) + ' · ' + p.name, cm(p.w) + ' × ' + cm(p.h) + ' cm' + (p.rotated ? ' ↻' : ''), colors.get(p.name), false, p.id));
+  (r.crossCuts || []).forEach(y => {
+    const yy = top + y * s;
+    body += '<line x1="' + (left - 12) + '" y1="' + yy + '" x2="' + (left + rw + 12) + '" y2="' + yy + '" stroke="#d1475d" stroke-width="1.6" stroke-dasharray="7 4"/><text x="' + (left - 14) + '" y="' + (yy - 4) + '" text-anchor="end" font-size="10" fill="#b8374b">✂ ' + cm(y) + '</text>';
+  });
   callouts.sort((a, b) => a.y - b.y);
   let last = top - 48;
   const cx = left + rw + 50, labelWidth = Math.max(330, ...callouts.map(c => c.label.length * 9 + 24));
@@ -311,6 +374,41 @@ function draw() {
   $('plan').innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Massstabsgetreuer Zuschnittplan mit Reststücken" viewBox="0 0 ' + width + ' ' + height + '" width="' + width + '" height="' + height + '" style="font-family:-apple-system,Helvetica,Arial,sans-serif">' + body + '</svg>';
 }
 
+/* ---------- Plan choice: Material sparen vs. Einfach schneiden ---------- */
+function renderChoice() {
+  const box = $('plan-choice');
+  if (!layouts) { box.innerHTML = ''; return; }
+  const m = r => fmt(r.length / 10000) + ' m';
+  const free = layouts.free, strips = layouts.strips;
+  const extra = strips ? strips.length - free.length : 0;
+  box.innerHTML =
+    '<button data-mode="free" class="' + (current === free ? 'active' : '') + '"><span>Material sparen</span><strong>' + m(free) + '</strong><small>Kürzeste Folienlänge</small></button>' +
+    (strips ? '<button data-mode="strips" class="' + (current === strips ? 'active' : '') + '"><span>Einfach schneiden</span><strong>' + m(strips) + '</strong><small>' + (extra > 0 ? '+' + cm(extra) + ' cm · ' : 'gleich lang · ') + (strips.crossCuts.length + 1) + ' Streifen, nur gerade Querschnitte</small></button>' : '') +
+    (current === free ? '<button id="optimize-more" class="optimize-more" title="Länger nach einer noch kürzeren Anordnung suchen">Weiter optimieren ↻</button>' : '');
+  box.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
+    cutMode = b.dataset.mode;
+    try { localStorage.setItem('db-tools-cut-mode', cutMode); } catch {}
+    current = layouts[cutMode];
+    loadCutState(); render();
+  });
+  const more = $('optimize-more');
+  if (more) more.onclick = optimizeMore;
+}
+function optimizeMore() {
+  const more = $('optimize-more');
+  more.disabled = true; more.textContent = 'Suche läuft …';
+  setTimeout(() => {
+    try {
+      const L = layouts, before = L.free.length;
+      const r = { ...Packing.optimize(L.parts, L.W, L.H, L.rotate, { gap: Math.round(L.gapMm * 10), effort: 6 }), W: L.W, H: L.H, rotate: L.rotate, price: L.free.price };
+      const byId = new Map(L.parts.map(p => [p.id, p]));
+      r.placed.forEach(p => { const o = byId.get(p.id); p.fw = o.fw; p.fh = o.fh; p.allowance = o.allowance; });
+      if (r.length < before) { L.free = r; if (cutMode === 'free') { current = r; loadCutState(); } render(); showToast('Neuer Plan: ' + cm(before - r.length) + ' cm kürzer.'); }
+      else { showToast('Keine kürzere Anordnung gefunden – der Plan ist schon sehr gut.'); renderChoice(); }
+    } catch (e) { showToast(e.message); renderChoice(); }
+  }, 30);
+}
+
 /* ---------- Print / PDF header ---------- */
 function fillPrintHeader() {
   if (!current) return;
@@ -318,7 +416,7 @@ function fillPrintHeader() {
   $('print-title').textContent = name;
   $('print-meta').textContent = new Date().toLocaleDateString('de-CH', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
     ' · Rolle ' + cm(r.W) + ' cm × ' + fmt(r.H / 10000) + ' m · ' + (r.rotate ? 'Unifolie (Drehung erlaubt)' : 'Strukturfolie (keine Drehung)') +
-    ' · Zuschnittmasse inkl. Zugabe' + (r.gap ? ' · Schnittfuge ' + fmt(r.gap / 10, 1) + ' mm' : '');
+    ' · Zuschnittmasse inkl. Zugabe · ' + (r.mode === 'strips' ? 'Plan: Einfach schneiden' : 'Plan: Material sparen') + (r.gap ? ' · Schnittfuge ' + fmt(r.gap / 10, 1) + ' mm' : '');
 }
 const openedForPrint = [];
 function preparePrint() {
@@ -445,3 +543,4 @@ if (!load()) {
   addRow();
 }
 updateSummary();
+fillNameList();

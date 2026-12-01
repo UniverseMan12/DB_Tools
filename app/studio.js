@@ -97,12 +97,12 @@ document.addEventListener('DOMContentLoaded', () => {
   el('import-project').onclick=chooseProject;el('settings-import').onclick=chooseProject;
   el('export-project').onclick=exportProject;el('settings-export').onclick=exportProject;
   el('new-project-defaults').onclick=()=>confirmAction('Die laufenden Eingaben werden durch eine leere Planung mit Ihren gespeicherten Standardwerten ersetzt.',()=>{newPlanning();settings.close();toast('Neue Planung mit Ihren Standardwerten erstellt.');},'Neue Planung');
-  el('reset-preferences').onclick=()=>confirmAction('Darstellung und Planungsstandards werden auf die Ausgangswerte zurückgesetzt. Ihre eingegebenen Zuschnitte bleiben erhalten.',()=>{prefs={...api.defaults};applyPrefs();toast('Darstellung und Standards zurückgesetzt.');},'Zurücksetzen');
+  el('reset-preferences').onclick=()=>confirmAction('Darstellung und Planungsstandards werden auf die Ausgangswerte zurückgesetzt. Ihre eingegebenen Zuschnitte bleiben erhalten.',()=>{prefs={...api.defaults};applyPrefs();applyTextSize();toast('Darstellung und Standards zurückgesetzt.');},'Zurücksetzen');
   function showCommands(){if(!commands.open)commands.showModal();}
   el('command-button').onclick=showCommands;
-  const actions={print:()=>{if(current)window.print();else toast('Bitte zuerst einen Zuschnitt berechnen.');},new:()=>askNewPlanning(),library:()=>showLibrary(),save:()=>saveToLibrary(),pdf:()=>{if(current)el('pdf').click();else toast('Bitte zuerst einen Zuschnitt berechnen.');},calculate:()=>{settings.close();welcome.close();library.close();calculate();},export:exportProject,import:chooseProject,theme:toggleTheme,settings:()=>showSettings(),welcome:showWelcome};
+  const actions={quick:()=>showQuick(),print:()=>{if(current)window.print();else toast('Bitte zuerst einen Zuschnitt berechnen.');},new:()=>askNewPlanning(),library:()=>showLibrary(),save:()=>saveToLibrary(),pdf:()=>{if(current)el('pdf').click();else toast('Bitte zuerst einen Zuschnitt berechnen.');},calculate:()=>{settings.close();welcome.close();library.close();calculate();},export:exportProject,import:chooseProject,theme:toggleTheme,settings:()=>showSettings(),welcome:showWelcome};
   all('[data-command]').forEach(button=>button.onclick=()=>{commands.close();actions[button.dataset.command]();});
-  document.addEventListener('keydown',event=>{if(!(event.metaKey||event.ctrlKey)||event.altKey)return;const key=event.key.toLowerCase(),shift=event.shiftKey;if(desktop&&['s','o','n','p'].includes(key))return;/* handled by the native menu */const action=key==='k'?showCommands:key==='s'?(shift?exportProject:actions.save):key==='o'?(shift?actions.library:chooseProject):key==='n'?actions.new:key==='p'&&shift?actions.pdf:key===','?()=>showSettings():key==='enter'?actions.calculate:null;if(action){event.preventDefault();action();}});
+  document.addEventListener('keydown',event=>{if(!(event.metaKey||event.ctrlKey)||event.altKey)return;const key=event.key.toLowerCase(),shift=event.shiftKey;if(desktop&&['s','o','n','p','l'].includes(key))return;/* handled by the native menu */const action=key==='l'?actions.quick:key==='k'?showCommands:key==='s'?(shift?exportProject:actions.save):key==='o'?(shift?actions.library:chooseProject):key==='n'?actions.new:key==='p'&&shift?actions.pdf:key===','?()=>showSettings():key==='enter'?actions.calculate:null;if(action){event.preventDefault();action();}});
   document.addEventListener('dbtools:calculated',()=>{if(prefs.motion&&!motionQuery.matches)document.querySelector('.result-head').animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],{duration:350});toast('Zuschnitt geprüft. Ihr Plan ist bereit.');});
   const planView=el('plan-view'), plan=el('plan'), planHome=plan.parentNode, planNext=plan.nextSibling;
   let wasFullscreen=false, enteringPlan=false;
@@ -184,13 +184,56 @@ document.addEventListener('DOMContentLoaded', () => {
     if(hasContent()&&!isSaved()&&currentProject!==id)confirmAction('Ihre aktuelle Planung ist nicht gespeichert und wird ersetzt. Speichern Sie sie zuerst mit „Aktuelle Planung speichern“, wenn Sie sie behalten möchten.',go,'Trotzdem öffnen');else go();
   }
   function showLibrary(){commands.close();settings.close();el('library-search').value='';renderLibrary();if(!library.open)library.showModal();}
-  function newPlanning(){applyPlanner({rollW:String(prefs.defaultRollW),rollH:String(prefs.defaultRollH),film:prefs.defaultFilm,gap:prefs.defaultGap?String(prefs.defaultGap):'',price:prefs.defaultPrice?String(prefs.defaultPrice):'',projectName:'',rows:[]});setCurrentProject(null);current=null;el('results').hidden=true;el('empty').hidden=false;el('empty').querySelector('h2').textContent='Ihr Zuschnittplan';el('empty').querySelector('p').textContent='Erfassen Sie links Ihre Teile und starten Sie die Berechnung.';el('status').classList.remove('stale');document.querySelector('#rows input')?.focus();}
+  function newPlanning(){applyPlanner({rollW:String(prefs.defaultRollW),rollH:String(prefs.defaultRollH),film:prefs.defaultFilm,gap:prefs.defaultGap?String(prefs.defaultGap):'',price:prefs.defaultPrice?String(prefs.defaultPrice):'',projectName:'',rows:[]});setCurrentProject(null);current=null;layouts=null;el('results').hidden=true;el('empty').hidden=false;el('empty').querySelector('h2').textContent='Ihr Zuschnittplan';el('empty').querySelector('p').textContent='Erfassen Sie links Ihre Teile und starten Sie die Berechnung.';el('status').classList.remove('stale');document.querySelector('#rows input')?.focus();}
   function askNewPlanning(){commands.close();library.close();if(!hasContent()||isSaved()){newPlanning();return;}confirmAction('Die laufenden Eingaben werden durch eine leere Planung mit Ihren Standardwerten ersetzt. Nicht gespeicherte Eingaben gehen verloren – „Rückgängig“ ist danach kurz möglich.',()=>{const before=plannerState(),id=currentProject;newPlanning();window.showToast('Neue Planung begonnen.','Rückgängig',()=>{applyPlanner(before);setCurrentProject(id);});},'Neue Planung');}
   el('rail-project').onclick=showLibrary;el('open-library').onclick=showLibrary;el('rail-new').onclick=askNewPlanning;
   el('save-library').onclick=saveToLibrary;el('library-save').onclick=saveToLibrary;el('library-new').onclick=askNewPlanning;
   el('library-import').onclick=()=>{chooseProject();};el('library-export').onclick=exportProject;el('close-library').onclick=()=>library.close();
   el('library-search').oninput=renderLibrary;
   for(const d of [library,settings,commands,el('whats-new'),el('confirm-dialog')])d.addEventListener('click',e=>{if(e.target===d)d.close();});
+
+  /* ---------- Schnelleingabe ---------- */
+  const quick=el('quick-dialog');
+  let quickRows=[];
+  function renderQuick(){
+    const parsed=QuickEntry.parseList(el('quick-text').value,{allowance:String(prefs.rowAllowance).replace('.',',')});
+    quickRows=parsed.filter(r=>r.row).map(r=>r.row);
+    const errors=parsed.filter(r=>r.error);
+    const esc2=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    el('quick-preview').innerHTML=parsed.length?parsed.map(r=>r.row?'<tr><td>'+esc2(r.row[0])+'</td><td>'+r.row[1]+'</td><td>'+r.row[2]+'</td><td>'+r.row[3]+'</td><td>'+r.row[4]+'</td></tr>':'<tr class="quick-error"><td colspan="5"><b>Zeile '+r.line+':</b> '+esc2(r.text)+' – '+esc2(r.error)+'</td></tr>').join(''):'<tr><td colspan="5" class="quick-empty">Die erkannten Positionen erscheinen hier, während Sie tippen.</td></tr>';
+    const parts=quickRows.reduce((n,r)=>n+Number(r[3]),0);
+    el('quick-count').textContent=quickRows.length?quickRows.length+(quickRows.length===1?' Position':' Positionen')+' · '+parts+(parts===1?' Teil':' Teile'):'Vorschau';
+    el('quick-errors').textContent=errors.length?errors.length+' Zeile'+(errors.length===1?'':'n')+' nicht erkannt':'';
+    el('quick-add').disabled=el('quick-replace').disabled=!quickRows.length;
+  }
+  function showQuick(){commands.close();library.close();settings.close();renderQuick();if(!quick.open)quick.showModal();el('quick-text').focus();}
+  function takeQuick(replace){
+    if(!quickRows.length)return;
+    const before={rows:rowsData()},count=quickRows.length;
+    if(replace)el('rows').innerHTML='';
+    const blank=[...el('rows').children].filter(tr=>rowsData()[[...el('rows').children].indexOf(tr)].slice(0,3).every(x=>!String(x).trim()));
+    blank.forEach(tr=>tr.remove());
+    insertRows(quickRows,null);
+    if(!el('rows').children.length)addRow();
+    quick.close();el('quick-text').value='';
+    window.showToast(count+(count===1?' Position':' Positionen')+(replace?' übernommen (alte ersetzt).':' hinzugefügt.'),'Rückgängig',()=>{el('rows').innerHTML='';(before.rows.length?before.rows:[['','','','1']]).forEach(r=>addRow(r,null,true));stale();save();});
+  }
+  el('open-quick').onclick=showQuick;el('close-quick').onclick=()=>quick.close();
+  el('quick-text').addEventListener('input',renderQuick);
+  el('quick-text').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();takeQuick(false);}});
+  el('quick-add').onclick=()=>takeQuick(false);
+  el('quick-replace').onclick=()=>confirmAction('Alle bisherigen Positionen werden durch die Liste ersetzt. „Rückgängig“ ist danach kurz möglich.',()=>takeQuick(true),'Ersetzen');
+  quick.addEventListener('click',e=>{if(e.target===quick)quick.close();});
+  /* ---------- Schriftgrösse ---------- */
+  const ZOOM={normal:1,large:1.15,xlarge:1.3};
+  function applyTextSize(){
+    const f=ZOOM[prefs.textSize]||1;
+    if(desktop?.setZoom)desktop.setZoom(f);else document.documentElement.style.zoom=String(f);
+    all('button[data-text-size]').forEach(b=>{const on=b.dataset.textSize===prefs.textSize;b.classList.toggle('selected',on);b.setAttribute('aria-pressed',String(on));});
+  }
+  all('button[data-text-size]').forEach(b=>b.onclick=()=>{prefs.textSize=b.dataset.textSize;applyPrefs();applyTextSize();});
+  el('text-size-toggle').onclick=()=>{const order=['normal','large','xlarge'];prefs.textSize=order[(order.indexOf(prefs.textSize)+1)%order.length];applyPrefs();applyTextSize();window.showToast('Schriftgrösse: '+({normal:'Normal',large:'Gross',xlarge:'Sehr gross'}[prefs.textSize])+'.');};
+  applyTextSize();
   /* ---------- What's new after an update ---------- */
   function whatsNew(version){let last=null,existing=false;try{last=localStorage.getItem('db-tools-last-version');existing=!!(localStorage.getItem('dbs-zuschnitt-v2')||localStorage.getItem('db-tools-welcome-studio-v1'));localStorage.setItem('db-tools-last-version',version);}catch{}/* Versions before 1.3 did not record themselves: an existing profile means this is an update. */if((last?last!==version:existing)&&!welcome.open)el('whats-new').showModal();}
   el('whats-new-close').onclick=()=>el('whats-new').close();

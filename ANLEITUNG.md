@@ -1,6 +1,27 @@
-# DB Tools 1.3.1
+# DB Tools 1.4.0
 
-**Systemvoraussetzung: macOS 12 Monterey oder neuer.** Version 1.3.1 läuft wieder auf macOS 12 und 13. Auf diesen Systemen sucht ein integrierter Updater nach neuen Versionen (gleiche Signaturprüfung wie Sparkle) und installiert sie beim Beenden. Wer auf macOS 12 eine ältere 1.2- oder 1.3.0-Version installiert hat, muss 1.3.1 einmalig über die DMG installieren, weil diese Versionen dort nicht starteten.
+**Systemvoraussetzung: macOS 13 Ventura oder neuer (getestet für Sequoia).**
+
+## Schneller erfassen
+
+- **Schnelleingabe:** Auf „Schnelleingabe“ klicken oder ⌘L drücken. Eine Zeile pro Position eintippen, z. B. `Küchenfront oben 60 x 72 4 Stk`, `2x Seitenwand 58/210`, `Blende 900 x 180 mm à 3`, `Tischplatte 120x80 Zugabe 2`. Rechts erscheint sofort, was DB Tools erkannt hat; rote Zeilen bitte korrigieren. Dann „Zu den Positionen hinzufügen“ (oder ⌘↵).
+- Listen aus Excel, Numbers, Notizen oder einem Foto (Text im Foto markieren → kopieren) lassen sich hier oder direkt in die Tabelle einfügen.
+- **Rechnen:** In Breite, Länge und Zugabe darf gerechnet werden: `72-0,5` → 71,5; `720 mm` → 72.
+- **Teile-Gedächtnis:** Beim Tippen einer bekannten Bezeichnung erscheint ein Vorschlag. Wird sie gewählt, setzt DB Tools die zuletzt verwendeten Masse ein.
+
+## Zwei Pläne
+
+Nach dem Berechnen stehen oben zwei Karten:
+- **Material sparen:** kürzeste Folienlänge. Mit „Weiter optimieren“ sucht DB Tools noch länger.
+- **Einfach schneiden:** Zuerst gerade quer über die ganze Rolle schneiden (die Schnittstellen stehen rot über der Schnittliste und gestrichelt im Plan), dann die Streifen (S1, S2 …) zerteilen. Braucht meist etwas mehr Folie, ist aber deutlich schneller geschnitten.
+
+## Grössere Schrift
+
+Oben rechts auf **Aa** klicken (Normal → Gross → Sehr gross) oder unter Einstellungen → Darstellung → Schriftgrösse wählen.
+
+## Version 1.3.1
+
+(Historisch) **macOS 12 Monterey wurde unterstützt.** Version 1.3.1 läuft wieder auf macOS 12 und 13. Auf diesen Systemen sucht ein integrierter Updater nach neuen Versionen (gleiche Signaturprüfung wie Sparkle) und installiert sie beim Beenden. Wer auf macOS 12 eine ältere 1.2- oder 1.3.0-Version installiert hat, muss 1.3.1 einmalig über die DMG installieren, weil diese Versionen dort nicht starteten.
 
 Beim Anheben der Electron-Version darauf achten: Electron 44 und neuer verlangen macOS 13. Der Build prüft das automatisch und bricht sonst ab.
 

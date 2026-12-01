@@ -5,7 +5,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const MIN_MACOS = '12.0';
+const MIN_MACOS = '13.0';
 // The Sparkle bridge is only loaded on macOS 14+; older systems use
 // electron/fallback-updater.cjs instead.
 const MACOS14_ONLY = /electron_sparkle(\.darwin-[a-z0-9_]+)?\.node$/;
